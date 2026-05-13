@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+{% block title %}Cart – CanteenOS{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Your Cart 🛒</h1>
+        <p class="page-sub">Review and place your order</p>
+    </div>
+    <a href="{{ url_for('student.dashboard') }}" class="btn btn-ghost">← Back to Menu</a>
+</div>
+
+{% if items %}
+<div class="cart-layout">
+
+    <!-- Cart Items -->
+    <div class="cart-items" id="cartItems">
+        {% for item in items %}
+        <div class="cart-row" id="cart-row-{{ item.id }}">
+            <img src="{{ item.image_url }}" alt="{{ item.name }}" class="cart-img">
+            <div class="cart-item-info">
+                <h3>{{ item.name }}</h3>
+                <p class="cart-prep">⏱ ~{{ item.prep_time }} min prep time</p>
+            </div>
+            <div class="cart-qty">
+                <button class="qty-btn" onclick="updateQty({{ item.id }}, {{ item.quantity - 1 }})">−</button>
+                <span class="qty-val" id="qty-{{ item.id }}">{{ item.quantity }}</span>
+                <button class="qty-btn" onclick="updateQty({{ item.id }}, {{ item.quantity + 1 }})">+</button>
+            </div>
+            <div class="cart-item-price" id="price-{{ item.id }}">
+                ₹{{ (item.price * item.quantity) | int }}
+            </div>
+            <button class="cart-remove" onclick="removeItem({{ item.id }})" title="Remove">✕</button>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Order Summary -->
+    <div class="cart-summary" id="cartSummary">
+        <h2>Order Summary</h2>
+
+        <div class="summary-row">
+            <span>Subtotal</span>
+            <span id="summaryTotal">₹{{ total | int }}</span>
+        </div>
+        <div class="summary-row">
+            <span>Packing charges</span>
+            <span>₹5</span>
+        </div>
+        <div class="summary-row total-row">
+            <span>Total Payable</span>
+            <span id="summaryGrand">₹{{ (total + 5) | int }}</span>
+        </div>
+
+        <!-- Payment Method -->
+        <div class="payment-section">
+            <h3>Payment Method</h3>
+            <div class="payment-options">
+                <label class="pay-opt">
+                    <input type="radio" name="payment" value="UPI" checked>
+                    <span>📱 UPI</span>
+                </label>
+                <label class="pay-opt">
+                    <input type="radio" name="payment" value="Card">
+                    <span>💳 Card</span>
+                </label>
+                <label class="pay-opt">
+                    <input type="radio" name="payment" value="Cash">
+                    <span>💵 Cash</span>
+                </label>
+            </div>
+        </div>
+
+        <button class="btn btn-primary btn-full" id="checkoutBtn" onclick="checkout()">
+            Place Order & Pay ₹{{ (total + 5) | int }}
+        </button>
+    </div>
+</div>
+
+{% else %}
+<!-- Empty Cart State -->
+<div class="empty-state large">
+    <div class="empty-icon">🛒</div>
+    <h2>Your cart is empty</h2>
+    <p>Add something delicious from the menu!</p>
+    <a href="{{ url_for('student.dashboard') }}" class="btn btn-primary">Browse Menu →</a>
+</div>
+{% endif %}
+
+<!-- Payment Modal -->
+<div class="modal-overlay" id="paymentModal" style="display:none">
+    <div class="modal-card payment-modal">
+        <div class="payment-loader" id="payLoader">
+            <div class="spinner"></div>
+            <p>Processing payment...</p>
+        </div>
+        <div class="payment-success" id="paySuccess" style="display:none">
+            <div class="success-icon">✅</div>
+            <h2>Payment Successful!</h2>
+            <p class="txn-id" id="txnId"></p>
+            <div class="receipt-box" id="receiptBox"></div>
+            <button class="btn btn-primary btn-full" id="trackBtn">Track My Order →</button>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Store cart data for live updates
+let cartData = {};
+{% for item in items %}
+cartData[{{ item.id }}] = { price: {{ item.price }}, qty: {{ item.quantity }}, foodId: {{ item.food_id }} };
+{% endfor %}
+
+// Update item quantity
+async function updateQty(cartId, newQty) {
+    if (newQty < 0) return;
+    const res = await fetch('/api/cart/update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cart_id: cartId, quantity: newQty })
+    });
+    const data = await res.json();
+    if (data.success) {
+        if (newQty === 0) {
+            document.getElementById(`cart-row-${cartId}`).remove();
+        } else {
+            document.getElementById(`qty-${cartId}`).textContent = newQty;
+            cartData[cartId].qty = newQty;
+            document.getElementById(`price-${cartId}`).textContent =
+                '₹' + Math.round(cartData[cartId].price * newQty);
+        }
+        refreshTotals();
+    }
+}
+
+// Remove item
+async function removeItem(cartId) {
+    const res = await fetch('/api/cart/remove', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cart_id: cartId })
+    });
+    if ((await res.json()).success) {
+        document.getElementById(`cart-row-${cartId}`).remove();
+        delete cartData[cartId];
+        refreshTotals();
+    }
+}
+
+// Recalculate totals from current cart data
+function refreshTotals() {
+    let sub = 0;
+    Object.values(cartData).forEach(i => sub += i.price * i.qty);
+    document.getElementById('summaryTotal').textContent = '₹' + Math.round(sub);
+    document.getElementById('summaryGrand').textContent = '₹' + Math.round(sub + 5);
+    document.getElementById('checkoutBtn').textContent =
+        'Place Order & Pay ₹' + Math.round(sub + 5);
+    // Hide summary if cart empty
+    if (Object.keys(cartData).length === 0) location.reload();
+}
+
+// Checkout flow: place order → simulate payment → show receipt
+async function checkout() {
+    const btn = document.getElementById('checkoutBtn');
+    btn.disabled = true;
+    btn.textContent = 'Placing order...';
+
+    // Step 1: Place the order
+    const orderRes = await fetch('/api/order/place', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+    });
+    const orderData = await orderRes.json();
+
+    if (!orderData.success) {
+        showToast(orderData.message || 'Failed to place order', 'error');
+        btn.disabled = false;
+        btn.textContent = 'Place Order & Pay';
+        return;
+    }
+
+    // Step 2: Show payment modal
+    document.getElementById('paymentModal').style.display = 'flex';
+
+    // Get selected payment method
+    const method = document.querySelector('input[name="payment"]:checked').value;
+
+    // Simulate a short payment delay (UX)
+    await new Promise(r => setTimeout(r, 1800));
+
+    // Step 3: Simulate payment
+    const payRes = await fetch('/api/payment/simulate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            order_id: orderData.order_id,
+            amount: orderData.total + 5,
+            method: method
+        })
+    });
+    const payData = await payRes.json();
+
+    // Step 4: Show receipt
+    document.getElementById('payLoader').style.display = 'none';
+    document.getElementById('paySuccess').style.display = 'block';
+    document.getElementById('txnId').textContent = 'Transaction ID: ' + payData.transaction_id;
+    document.getElementById('receiptBox').innerHTML = `
+        <div class="receipt-line"><b>Token:</b> ${orderData.token}</div>
+        <div class="receipt-line"><b>Amount Paid:</b> ₹${Math.round(orderData.total + 5)}</div>
+        <div class="receipt-line"><b>Method:</b> ${method}</div>
+        <div class="receipt-line"><b>Est. Wait:</b> ~${orderData.est_time} mins</div>
+    `;
+    document.getElementById('trackBtn').onclick = () => {
+        window.location.href = '/student/queue/' + orderData.token;
+    };
+    showToast('🎉 Order placed! Token: ' + orderData.token, 'success');
+}
+</script>
+{% endblock %}

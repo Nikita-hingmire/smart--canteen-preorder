@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}All Orders – CanteenOS Admin{% endblock %}
+
+{% block content %}
+<div class="admin-layout">
+    <aside class="admin-sidebar">
+        <div class="sidebar-brand">⚙️ Admin Panel</div>
+        <nav class="sidebar-nav">
+            <a href="{{ url_for('admin.dashboard') }}" class="sidebar-link">📊 Dashboard</a>
+            <a href="{{ url_for('admin.orders') }}" class="sidebar-link active">📋 All Orders</a>
+            <a href="{{ url_for('admin.menu') }}" class="sidebar-link">🍽️ Manage Menu</a>
+            <a href="{{ url_for('auth.logout') }}" class="sidebar-link logout">🚪 Logout</a>
+        </nav>
+        <div class="sidebar-admin-info">
+            <div class="admin-avatar">👨‍🍳</div>
+            <span>{{ session.get('user_name') }}</span>
+        </div>
+    </aside>
+
+    <div class="admin-main">
+        <h1 class="page-title">All Orders 📋</h1>
+
+        <!-- Filter row -->
+        <div class="filter-row">
+            <select id="statusFilter" onchange="filterOrders()" class="filter-select">
+                <option value="">All Statuses</option>
+                <option value="Pending">Pending</option>
+                <option value="Preparing">Preparing</option>
+                <option value="Ready">Ready</option>
+                <option value="Completed">Completed</option>
+                <option value="Cancelled">Cancelled</option>
+            </select>
+        </div>
+
+        {% for entry in order_list %}
+        {% set order = entry.order %}
+        {% set items = entry.items %}
+        <div class="admin-order-card" data-status="{{ order.status }}">
+            <div class="admin-order-header">
+                <span class="token-badge">{{ order.token_no }}</span>
+                <span class="order-status-badge badge-{{ order.status | lower }}">{{ order.status }}</span>
+                <span class="order-student">👤 {{ order.student_name }} {% if order.roll_no %}({{ order.roll_no }}){% endif %}</span>
+                <span class="order-amount">₹{{ order.total_amount | int }}</span>
+                <span class="order-date">{{ order.created_at[:16] }}</span>
+            </div>
+            <div class="admin-order-items">
+                {% for item in items %}
+                <span class="order-chip">{{ item.name }} ×{{ item.quantity }}</span>
+                {% endfor %}
+            </div>
+            {% if order.status not in ['Completed', 'Cancelled'] %}
+            <div class="admin-order-actions">
+                {% if order.status == 'Pending' %}
+                <button class="btn btn-sm btn-action" onclick="updateStatus({{ order.id }}, 'Preparing')">→ Start Preparing</button>
+                {% elif order.status == 'Preparing' %}
+                <button class="btn btn-sm btn-action" onclick="updateStatus({{ order.id }}, 'Ready')">→ Mark Ready</button>
+                {% elif order.status == 'Ready' %}
+                <button class="btn btn-sm btn-action" onclick="updateStatus({{ order.id }}, 'Completed')">→ Complete</button>
+                {% endif %}
+                <button class="btn btn-sm btn-danger" onclick="updateStatus({{ order.id }}, 'Cancelled')">✕ Cancel</button>
+            </div>
+            {% endif %}
+        </div>
+        {% else %}
+        <div class="empty-state"><div class="empty-icon">📋</div><p>No orders yet.</p></div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function filterOrders() {
+    const val = document.getElementById('statusFilter').value;
+    document.querySelectorAll('.admin-order-card').forEach(card => {
+        card.style.display = (!val || card.dataset.status === val) ? '' : 'none';
+    });
+}
+
+async function updateStatus(orderId, newStatus) {
+    const res = await fetch('/api/admin/order/status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ order_id: orderId, status: newStatus })
+    });
+    if ((await res.json()).success) {
+        showToast(`✅ Marked as ${newStatus}`, 'success');
+        setTimeout(() => location.reload(), 800);
+    }
+}
+</script>
+{% endblock %}

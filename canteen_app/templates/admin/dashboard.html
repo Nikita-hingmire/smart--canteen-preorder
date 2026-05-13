@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard – CanteenOS{% endblock %}
+
+{% block content %}
+<div class="admin-layout">
+
+    <!-- Admin Sidebar -->
+    <aside class="admin-sidebar">
+        <div class="sidebar-brand">⚙️ Admin Panel</div>
+        <nav class="sidebar-nav">
+            <a href="{{ url_for('admin.dashboard') }}" class="sidebar-link active">📊 Dashboard</a>
+            <a href="{{ url_for('admin.orders') }}" class="sidebar-link">📋 All Orders</a>
+            <a href="{{ url_for('admin.menu') }}" class="sidebar-link">🍽️ Manage Menu</a>
+            <a href="{{ url_for('auth.logout') }}" class="sidebar-link logout">🚪 Logout</a>
+        </nav>
+        <div class="sidebar-admin-info">
+            <div class="admin-avatar">👨‍🍳</div>
+            <span>{{ session.get('user_name') }}</span>
+        </div>
+    </aside>
+
+    <!-- Admin Main Content -->
+    <div class="admin-main">
+
+        <!-- Stats Row -->
+        <div class="stats-grid">
+            <div class="stat-card orange">
+                <div class="stat-icon">📦</div>
+                <div class="stat-info">
+                    <div class="stat-value">{{ stats.total_orders }}</div>
+                    <div class="stat-label">Today's Orders</div>
+                </div>
+            </div>
+            <div class="stat-card red">
+                <div class="stat-icon">⏳</div>
+                <div class="stat-info">
+                    <div class="stat-value" id="livePending">{{ stats.pending }}</div>
+                    <div class="stat-label">Pending</div>
+                </div>
+            </div>
+            <div class="stat-card blue">
+                <div class="stat-icon">👨‍🍳</div>
+                <div class="stat-info">
+                    <div class="stat-value" id="livePreparing">{{ stats.preparing }}</div>
+                    <div class="stat-label">Preparing</div>
+                </div>
+            </div>
+            <div class="stat-card green">
+                <div class="stat-icon">💰</div>
+                <div class="stat-info">
+                    <div class="stat-value">₹{{ stats.revenue | int }}</div>
+                    <div class="stat-label">Today's Revenue</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Rush hour warning -->
+        <div id="rushBanner" class="rush-alert" style="display:none">
+            🔥 <strong>Rush Hour Alert!</strong> High volume of orders — consider updating estimated times.
+        </div>
+
+        <!-- Live Orders Queue -->
+        <div class="admin-section">
+            <div class="admin-section-header">
+                <h2>🔴 Live Orders Queue</h2>
+                <span class="live-dot"></span>
+                <span class="live-text">Auto-refreshing</span>
+            </div>
+
+            <div class="orders-table-wrap" id="liveOrdersWrap">
+                <table class="orders-table" id="liveOrdersTable">
+                    <thead>
+                        <tr>
+                            <th>Token</th>
+                            <th>Student</th>
+                            <th>Roll No.</th>
+                            <th>Amount</th>
+                            <th>Time</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="liveOrdersBody">
+                        <tr><td colspan="7" class="loading-row">Loading live orders...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Popular Items -->
+        <div class="admin-section">
+            <h2>⭐ Most Ordered Items Today</h2>
+            <div class="popular-admin-row">
+                {% for item in popular %}
+                <div class="popular-admin-card">
+                    <img src="{{ item.image_url }}" alt="{{ item.name }}">
+                    <div class="popular-admin-info">
+                        <strong>{{ item.name }}</strong>
+                        <span>{{ item.order_count }} orders</span>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- Status Update Toast Area handled globally -->
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Status color map
+const STATUS_COLORS = {
+    'Pending':   'badge-pending',
+    'Preparing': 'badge-preparing',
+    'Ready':     'badge-ready',
+    'Completed': 'badge-completed',
+    'Cancelled': 'badge-cancelled',
+};
+
+const NEXT_STATUS = {
+    'Pending':   'Preparing',
+    'Preparing': 'Ready',
+    'Ready':     'Completed',
+};
+
+// Fetch and render live orders
+async function loadLiveOrders() {
+    const res = await fetch('/api/admin/orders/live');
+    const orders = await res.json();
+
+    const tbody = document.getElementById('liveOrdersBody');
+
+    // Rush hour alert
+    document.getElementById('rushBanner').style.display =
+        orders.length > 10 ? 'block' : 'none';
+
+    if (orders.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty-row">🎉 No pending orders right now!</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = orders.map(o => {
+        const next = NEXT_STATUS[o.status];
+        const actionBtn = next
+            ? `<button class="btn btn-sm btn-action" onclick="updateStatus(${o.id}, '${next}')">→ Mark ${next}</button>`
+            : `<span class="done-label">✓ Done</span>`;
+
+        const time = o.created_at ? o.created_at.substring(11, 16) : '—';
+
+        return `
+            <tr id="row-${o.id}">
+                <td><span class="token-badge">${o.token_no}</span></td>
+                <td>${o.student_name}</td>
+                <td>${o.roll_no || '—'}</td>
+                <td>₹${Math.round(o.total_amount)}</td>
+                <td>${time}</td>
+                <td><span class="order-status-badge ${STATUS_COLORS[o.status]}">${o.status}</span></td>
+                <td>${actionBtn}</td>
+            </tr>`;
+    }).join('');
+}
+
+// Update order status via API
+async function updateStatus(orderId, newStatus) {
+    const res = await fetch('/api/admin/order/status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ order_id: orderId, status: newStatus })
+    });
+    if ((await res.json()).success) {
+        showToast(`✅ Order marked as ${newStatus}`, 'success');
+        loadLiveOrders(); // Re-render table
+    }
+}
+
+// Auto-refresh every 6 seconds
+loadLiveOrders();
+setInterval(loadLiveOrders, 6000);
+</script>
+{% endblock %}

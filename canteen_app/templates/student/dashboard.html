@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Menu – CanteenOS{% endblock %}
+
+{% block content %}
+
+<!-- Rush Hour Alert Banner -->
+{% if rush_hour %}
+<div class="rush-alert">
+    🔥 <strong>Rush Hour!</strong> {{ active_orders }} active orders — estimated wait times are higher than usual.
+</div>
+{% endif %}
+
+<!-- Welcome Header -->
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Hey, {{ session.get('user_name', '').split()[0] }} 👋</h1>
+        <p class="page-sub">What are you having today?</p>
+    </div>
+    <!-- Search & Filter -->
+    <div class="menu-controls">
+        <input type="text" id="searchInput" placeholder="🔍 Search food..." class="search-box" oninput="filterMenu()">
+        <select id="categoryFilter" class="filter-select" onchange="filterMenu()">
+            <option value="">All Categories</option>
+            <option value="Breakfast">Breakfast</option>
+            <option value="Main Course">Main Course</option>
+            <option value="Snacks">Snacks</option>
+            <option value="Beverages">Beverages</option>
+        </select>
+    </div>
+</div>
+
+<!-- Popular / Most Ordered Section -->
+{% if popular %}
+<section class="section">
+    <h2 class="section-heading">⭐ Most Popular</h2>
+    <div class="popular-row">
+        {% for item in popular %}
+        <div class="popular-card">
+            <img src="{{ item.image_url }}" alt="{{ item.name }}" loading="lazy">
+            <div class="popular-info">
+                <span class="popular-name">{{ item.name }}</span>
+                <span class="popular-price">₹{{ item.price | int }}</span>
+            </div>
+            <button class="btn-add-sm" onclick="addToCart({{ item.id }}, '{{ item.name }}')">+ Add</button>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+<!-- Full Menu Grid -->
+<section class="section">
+    <h2 class="section-heading">🍽️ Full Menu</h2>
+    <div class="menu-grid" id="menuGrid">
+        {% for item in foods %}
+        <div class="food-card" data-name="{{ item.name | lower }}" data-category="{{ item.category }}">
+            <div class="food-img-wrap">
+                <img src="{{ item.image_url }}" alt="{{ item.name }}" loading="lazy">
+                <span class="food-cat-tag">{{ item.category }}</span>
+                {% if not item.is_available %}
+                <div class="food-unavail">Unavailable</div>
+                {% endif %}
+            </div>
+            <div class="food-body">
+                <h3 class="food-name">{{ item.name }}</h3>
+                <p class="food-desc">{{ item.description }}</p>
+                <div class="food-meta">
+                    <span class="food-price">₹{{ item.price | int }}</span>
+                    <span class="food-time">⏱ {{ item.prep_time }} min</span>
+                </div>
+                {% if item.is_available %}
+                <button class="btn-add" onclick="addToCart({{ item.id }}, '{{ item.name }}')">
+                    Add to Cart
+                </button>
+                {% else %}
+                <button class="btn-add disabled" disabled>Not Available</button>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- No results state -->
+    <div id="noResults" class="empty-state" style="display:none">
+        <div class="empty-icon">🔍</div>
+        <p>No items found. Try a different search.</p>
+    </div>
+</section>
+
+<!-- Floating Cart Button -->
+<a href="{{ url_for('student.cart') }}" class="fab-cart" id="fabCart">
+    🛒 View Cart <span class="fab-badge" id="fabBadge">0</span>
+</a>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Add item to cart via AJAX
+async function addToCart(foodId, name) {
+    const res = await fetch('/api/cart/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ food_id: foodId })
+    });
+    const data = await res.json();
+    if (data.success) {
+        // Update cart badge everywhere
+        document.getElementById('nav-cart-count').textContent = data.cart_count;
+        document.getElementById('fabBadge').textContent = data.cart_count;
+        showToast(`✅ ${name} added to cart!`, 'success');
+    } else {
+        showToast('Please log in first', 'error');
+    }
+}
+
+// Filter menu by search text + category
+function filterMenu() {
+    const q = document.getElementById('searchInput').value.toLowerCase();
+    const cat = document.getElementById('categoryFilter').value;
+    const cards = document.querySelectorAll('.food-card');
+    let shown = 0;
+    cards.forEach(card => {
+        const nameMatch = card.dataset.name.includes(q);
+        const catMatch  = !cat || card.dataset.category === cat;
+        card.style.display = (nameMatch && catMatch) ? '' : 'none';
+        if (nameMatch && catMatch) shown++;
+    });
+    document.getElementById('noResults').style.display = shown === 0 ? 'block' : 'none';
+}
+
+// Load cart count on page load
+async function loadCartCount() {
+    const res = await fetch('/api/cart/count');
+    const data = await res.json();
+    document.getElementById('nav-cart-count').textContent = data.count;
+    document.getElementById('fabBadge').textContent = data.count;
+    // Show FAB only if cart has items
+    document.getElementById('fabCart').style.display = data.count > 0 ? 'flex' : 'none';
+}
+loadCartCount();
+</script>
+{% endblock %}

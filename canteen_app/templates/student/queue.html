@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% block title %}Order {{ order.token_no }} – Queue Status{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Live Order Status</h1>
+        <p class="page-sub">Auto-refreshing every 5 seconds</p>
+    </div>
+    <a href="{{ url_for('student.orders') }}" class="btn btn-ghost">All Orders</a>
+</div>
+
+<div class="queue-layout">
+
+    <!-- Main Status Card -->
+    <div class="queue-main">
+
+        <!-- Token Number (QR-style) -->
+        <div class="token-card">
+            <p class="token-label">Your Token Number</p>
+            <div class="token-number">{{ order.token_no }}</div>
+            <!-- QR-like pattern using CSS grid -->
+            <div class="qr-placeholder" title="Scan at counter">
+                <div class="qr-grid" id="qrGrid"></div>
+                <p class="qr-hint">Show at counter</p>
+            </div>
+        </div>
+
+        <!-- Status Progress Bar -->
+        <div class="status-tracker">
+            {% set statuses = ['Pending', 'Preparing', 'Ready', 'Completed'] %}
+            {% for s in statuses %}
+            {% set is_done = (
+                (s == 'Pending' and order.status in ['Pending','Preparing','Ready','Completed']) or
+                (s == 'Preparing' and order.status in ['Preparing','Ready','Completed']) or
+                (s == 'Ready' and order.status in ['Ready','Completed']) or
+                (s == 'Completed' and order.status == 'Completed')
+            ) %}
+            {% set is_active = order.status == s %}
+            <div class="track-step {{ 'done' if is_done else '' }} {{ 'active' if is_active else '' }}" id="step-{{ s }}">
+                <div class="track-dot">
+                    {% if s == 'Pending' %}⏳{% elif s == 'Preparing' %}👨‍🍳{% elif s == 'Ready' %}🔔{% else %}✅{% endif %}
+                </div>
+                <span>{{ s }}</span>
+            </div>
+            {% if not loop.last %}<div class="track-line"></div>{% endif %}
+            {% endfor %}
+        </div>
+
+        <!-- Current Status Message -->
+        <div class="status-message" id="statusMsg">
+            {% if order.status == 'Pending' %}
+            <div class="msg pending">⏳ Your order is in the queue. Sit tight!</div>
+            {% elif order.status == 'Preparing' %}
+            <div class="msg preparing">👨‍🍳 The canteen is preparing your food right now!</div>
+            {% elif order.status == 'Ready' %}
+            <div class="msg ready">🔔 YOUR ORDER IS READY! Head to the counter now.</div>
+            {% elif order.status == 'Completed' %}
+            <div class="msg completed">✅ Order completed. Enjoy your meal!</div>
+            {% endif %}
+        </div>
+
+        <!-- Queue Stats -->
+        <div class="queue-stats" id="queueStats">
+            <div class="qstat">
+                <span class="qstat-num" id="queuePos">—</span>
+                <span class="qstat-label">Queue Position</span>
+            </div>
+            <div class="qstat">
+                <span class="qstat-num" id="pendingCount">—</span>
+                <span class="qstat-label">Orders Ahead</span>
+            </div>
+            <div class="qstat">
+                <span class="qstat-num">{{ order.estimated_time }} min</span>
+                <span class="qstat-label">Est. Wait Time</span>
+            </div>
+        </div>
+
+        <!-- Refresh Indicator -->
+        <div class="refresh-bar">
+            <div class="refresh-progress" id="refreshProgress"></div>
+            <span class="refresh-text">Refreshing in <span id="countdown">5</span>s</span>
+        </div>
+    </div>
+
+    <!-- Order Details Sidebar -->
+    <div class="queue-sidebar">
+        <div class="order-detail-card">
+            <h3>Order Details</h3>
+            {% for item in items %}
+            <div class="order-item-row">
+                <span>{{ item.name }}</span>
+                <span>× {{ item.quantity }}</span>
+                <span>₹{{ (item.price * item.quantity) | int }}</span>
+            </div>
+            {% endfor %}
+            <div class="order-total-row">
+                <span>Total Paid</span>
+                <span>₹{{ (order.total_amount + 5) | int }}</span>
+            </div>
+        </div>
+
+        {% if payment %}
+        <div class="receipt-mini-card">
+            <h3>Payment Receipt</h3>
+            <div class="receipt-line"><b>Txn ID:</b> {{ payment.transaction_id }}</div>
+            <div class="receipt-line"><b>Method:</b> {{ payment.method }}</div>
+            <div class="receipt-line"><b>Status:</b> <span class="paid-badge">PAID</span></div>
+            <div class="receipt-line"><b>Time:</b> {{ payment.paid_at[:16] }}</div>
+        </div>
+        {% endif %}
+
+        <a href="{{ url_for('student.dashboard') }}" class="btn btn-ghost btn-full">
+            + Order More Food
+        </a>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const TOKEN = "{{ order.token_no }}";
+let currentStatus = "{{ order.status }}";
+let countdownVal = 5;
+let refreshInterval;
+
+// Generate a random QR-like pattern
+function generateQR() {
+    const grid = document.getElementById('qrGrid');
+    for (let i = 0; i < 64; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'qr-cell' + (Math.random() > 0.5 ? ' filled' : '');
+        grid.appendChild(cell);
+    }
+}
+generateQR();
+
+// Poll queue status every 5 seconds
+async function pollStatus() {
+    try {
+        const res = await fetch(`/api/queue/${TOKEN}`);
+        const data = await res.json();
+        if (!data.success) return;
+
+        // Update queue stats
+        document.getElementById('queuePos').textContent = data.position || '—';
+        document.getElementById('pendingCount').textContent = data.pending_count || 0;
+
+        // If status changed, update the UI
+        if (data.status !== currentStatus) {
+            currentStatus = data.status;
+            updateStatusUI(data.status);
+        }
+
+        // If completed, stop polling
+        if (data.status === 'Completed' || data.status === 'Ready') {
+            if (data.status === 'Ready') {
+                showToast('🔔 Your order is READY! Go pick it up!', 'success');
+            }
+        }
+    } catch(e) {
+        console.log('Polling error', e);
+    }
+}
+
+// Update visual status tracker
+function updateStatusUI(status) {
+    const messages = {
+        'Pending':   '<div class="msg pending">⏳ Your order is in the queue. Sit tight!</div>',
+        'Preparing': '<div class="msg preparing">👨‍🍳 The canteen is preparing your food right now!</div>',
+        'Ready':     '<div class="msg ready">🔔 YOUR ORDER IS READY! Head to the counter now.</div>',
+        'Completed': '<div class="msg completed">✅ Order completed. Enjoy your meal!</div>',
+    };
+    document.getElementById('statusMsg').innerHTML = messages[status] || '';
+
+    // Update progress steps
+    const order = ['Pending', 'Preparing', 'Ready', 'Completed'];
+    const idx = order.indexOf(status);
+    order.forEach((s, i) => {
+        const el = document.getElementById(`step-${s}`);
+        if (!el) return;
+        el.classList.toggle('done', i <= idx);
+        el.classList.toggle('active', i === idx);
+    });
+}
+
+// Countdown timer for refresh
+function startCountdown() {
+    countdownVal = 5;
+    clearInterval(refreshInterval);
+    refreshInterval = setInterval(() => {
+        countdownVal--;
+        document.getElementById('countdown').textContent = countdownVal;
+        const pct = ((5 - countdownVal) / 5) * 100;
+        document.getElementById('refreshProgress').style.width = pct + '%';
+        if (countdownVal <= 0) {
+            pollStatus();
+            startCountdown();
+        }
+    }, 1000);
+}
+
+// Start on load
+pollStatus();
+startCountdown();
+</script>
+{% endblock %}

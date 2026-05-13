@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}My Orders – CanteenOS{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">My Orders 📋</h1>
+        <p class="page-sub">Your complete order history</p>
+    </div>
+    <a href="{{ url_for('student.dashboard') }}" class="btn btn-primary">+ New Order</a>
+</div>
+
+{% if order_list %}
+<div class="orders-list">
+    {% for entry in order_list %}
+    {% set order = entry.order %}
+    {% set items = entry.items %}
+    <div class="order-card status-{{ order.status | lower }}">
+        <div class="order-card-header">
+            <div class="order-token-wrap">
+                <span class="order-token">{{ order.token_no }}</span>
+                <span class="order-status-badge badge-{{ order.status | lower }}">{{ order.status }}</span>
+            </div>
+            <div class="order-meta">
+                <span>₹{{ order.total_amount | int }}</span>
+                <span class="order-date">{{ order.created_at[:16] }}</span>
+            </div>
+        </div>
+
+        <div class="order-items-list">
+            {% for item in items %}
+            <span class="order-chip">{{ item.name }} ×{{ item.quantity }}</span>
+            {% endfor %}
+        </div>
+
+        <div class="order-card-footer">
+            <span class="order-est">⏱ Est. {{ order.estimated_time }} mins</span>
+            {% if order.status in ['Pending', 'Preparing', 'Ready'] %}
+            <a href="{{ url_for('student.queue_status', token=order.token_no) }}" class="btn btn-sm btn-primary">
+                Track Live →
+            </a>
+            {% else %}
+            <span class="order-done-label">✅ Completed</span>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+{% else %}
+<div class="empty-state large">
+    <div class="empty-icon">📋</div>
+    <h2>No orders yet</h2>
+    <p>Looks like you haven't ordered anything. Let's fix that!</p>
+    <a href="{{ url_for('student.dashboard') }}" class="btn btn-primary">Browse Menu →</a>
+</div>
+{% endif %}
+{% endblock %}

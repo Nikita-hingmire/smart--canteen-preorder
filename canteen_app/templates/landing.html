@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}CanteenOS – Skip the Queue{% endblock %}
+
+{% block content %}
+<div class="landing-hero">
+    <div class="hero-bg">
+        <div class="hero-blob blob1"></div>
+        <div class="hero-blob blob2"></div>
+        <div class="hero-blob blob3"></div>
+    </div>
+
+    <div class="hero-content">
+        <div class="hero-tag">🎓 Made for College Students</div>
+        <h1 class="hero-title">
+            Skip the Queue.<br>
+            <span class="gradient-text">Order Smart.</span>
+        </h1>
+        <p class="hero-subtitle">
+            Pre-order your meals from the college canteen, track your order live,
+            and pick it up when it's ready. No more wasted break time waiting in line.
+        </p>
+        <div class="hero-actions">
+            <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg">
+                Start Ordering →
+            </a>
+            <a href="{{ url_for('auth.login') }}" class="btn btn-ghost btn-lg">
+                Sign In
+            </a>
+        </div>
+        <div class="hero-stats">
+            <div class="stat">
+                <span class="stat-num">2 min</span>
+                <span class="stat-label">Avg. wait time saved</span>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat">
+                <span class="stat-num">12+</span>
+                <span class="stat-label">Menu items</span>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat">
+                <span class="stat-num">Live</span>
+                <span class="stat-label">Queue tracking</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="hero-visual">
+        <div class="phone-mockup">
+            <div class="phone-screen">
+                <div class="mockup-header">
+                    <span>Your Order</span>
+                    <span class="mockup-status ready">READY</span>
+                </div>
+                <div class="mockup-token">CAN-A3F7</div>
+                <div class="mockup-items">
+                    <div class="mockup-item">🍛 Veg Biryani × 1</div>
+                    <div class="mockup-item">☕ Cold Coffee × 1</div>
+                </div>
+                <div class="mockup-progress">
+                    <div class="prog-step done">✓ Ordered</div>
+                    <div class="prog-step done">✓ Preparing</div>
+                    <div class="prog-step active">🔔 Ready!</div>
+                </div>
+                <div class="mockup-pickup">
+                    🎉 Head to counter now!
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Features Section -->
+<section class="features-section">
+    <h2 class="section-title">Why CanteenOS?</h2>
+    <div class="features-grid">
+        <div class="feature-card">
+            <div class="feature-icon">⚡</div>
+            <h3>Instant Pre-Order</h3>
+            <p>Place your order from class, get it ready by break time.</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon">📍</div>
+            <h3>Live Queue Tracking</h3>
+            <p>See exactly where your order is in real-time.</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon">🧾</div>
+            <h3>Digital Receipts</h3>
+            <p>Unique token number + payment receipt for every order.</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon">👨‍🍳</div>
+            <h3>Smart Staff Dashboard</h3>
+            <p>Canteen staff manage orders efficiently with live updates.</p>
+        </div>
+    </div>
+</section>
+{% endblock %}

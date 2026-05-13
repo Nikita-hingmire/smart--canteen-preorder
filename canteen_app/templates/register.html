@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Register – CanteenOS{% endblock %}
+{% block content %}
+<div class="auth-page">
+    <div class="auth-card">
+        <div class="auth-header">
+            <div class="auth-logo">🍽️</div>
+            <h1>Join CanteenOS</h1>
+            <p>Create your student account</p>
+        </div>
+
+        <form action="{{ url_for('auth.register') }}" method="POST" class="auth-form">
+            <div class="form-group">
+                <label>Full Name <span class="req">*</span></label>
+                <input type="text" name="name" placeholder="Your full name" required>
+            </div>
+            <div class="form-group">
+                <label>College Email <span class="req">*</span></label>
+                <input type="email" name="email" placeholder="you@college.edu" required>
+            </div>
+            <div class="form-group">
+                <label>Roll Number</label>
+                <input type="text" name="roll_no" placeholder="e.g. CS2021001">
+            </div>
+            <div class="form-group">
+                <label>Password <span class="req">*</span></label>
+                <input type="password" name="password" placeholder="Min 6 characters" required minlength="6">
+            </div>
+            <button type="submit" class="btn btn-primary btn-full">Create Account →</button>
+        </form>
+
+        <p class="auth-switch">
+            Already registered? <a href="{{ url_for('auth.login') }}">Sign in →</a>
+        </p>
+    </div>
+</div>
+{% endblock %}

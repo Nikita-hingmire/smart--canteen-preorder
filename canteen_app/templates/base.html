@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}CanteenOS{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+
+<!-- Toast Notification Container -->
+<div id="toast-container" aria-live="polite"></div>
+
+{% block full_page %}
+
+<!-- Navigation Bar -->
+<nav class="navbar" id="navbar">
+    <div class="nav-inner">
+        <a href="/" class="nav-brand">
+            <span class="brand-icon">🍽️</span>
+            <span class="brand-name">CanteenOS</span>
+        </a>
+
+        <div class="nav-links">
+            {% if session.get('user_id') and not session.get('is_admin') %}
+                <a href="{{ url_for('student.dashboard') }}" class="nav-link">Menu</a>
+                <a href="{{ url_for('student.orders') }}" class="nav-link">My Orders</a>
+                <a href="{{ url_for('student.cart') }}" class="nav-link nav-cart">
+                    🛒 Cart <span class="cart-badge" id="nav-cart-count">0</span>
+                </a>
+                <div class="nav-user">
+                    <span class="user-name">{{ session.get('user_name', '').split()[0] }}</span>
+                </div>
+                <a href="{{ url_for('auth.logout') }}" class="nav-logout">Logout</a>
+            {% elif session.get('is_admin') %}
+                <a href="{{ url_for('admin.dashboard') }}" class="nav-link">Dashboard</a>
+                <a href="{{ url_for('admin.orders') }}" class="nav-link">Orders</a>
+                <a href="{{ url_for('admin.menu') }}" class="nav-link">Menu</a>
+                <span class="admin-badge">ADMIN</span>
+                <a href="{{ url_for('auth.logout') }}" class="nav-logout">Logout</a>
+            {% else %}
+                <a href="{{ url_for('auth.login') }}" class="nav-link">Login</a>
+                <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-sm">Get Started</a>
+            {% endif %}
+        </div>
+
+        <!-- Mobile Menu Toggle -->
+        <button class="nav-toggle" onclick="toggleMobileNav()" aria-label="Toggle menu">☰</button>
+    </div>
+
+    <!-- Mobile Menu -->
+    <div class="mobile-nav" id="mobile-nav">
+        {% if session.get('user_id') and not session.get('is_admin') %}
+            <a href="{{ url_for('student.dashboard') }}">Menu</a>
+            <a href="{{ url_for('student.cart') }}">Cart 🛒</a>
+            <a href="{{ url_for('student.orders') }}">My Orders</a>
+            <a href="{{ url_for('auth.logout') }}">Logout</a>
+        {% elif session.get('is_admin') %}
+            <a href="{{ url_for('admin.dashboard') }}">Dashboard</a>
+            <a href="{{ url_for('admin.orders') }}">Orders</a>
+            <a href="{{ url_for('admin.menu') }}">Menu</a>
+            <a href="{{ url_for('auth.logout') }}">Logout</a>
+        {% else %}
+            <a href="{{ url_for('auth.login') }}">Login</a>
+            <a href="{{ url_for('auth.register') }}">Register</a>
+        {% endif %}
+    </div>
+</nav>
+
+<!-- Flash Messages -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <div class="flash-container">
+      {% for category, message in messages %}
+        <div class="flash flash-{{ category }}">{{ message }}</div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endwith %}
+
+<!-- Main Content -->
+<main class="main-content">
+    {% block content %}{% endblock %}
+</main>
+
+<!-- Dark Mode Toggle -->
+<button class="dark-toggle" id="darkToggle" onclick="toggleDark()" title="Toggle dark mode">🌙</button>
+
+<!-- Clock Widget -->
+<div class="clock-widget" id="clock"></div>
+
+{% endblock %}
+
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

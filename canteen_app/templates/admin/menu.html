@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+{% block title %}Manage Menu – CanteenOS Admin{% endblock %}
+
+{% block content %}
+<div class="admin-layout">
+
+    <!-- Admin Sidebar -->
+    <aside class="admin-sidebar">
+        <div class="sidebar-brand">⚙️ Admin Panel</div>
+        <nav class="sidebar-nav">
+            <a href="{{ url_for('admin.dashboard') }}" class="sidebar-link">📊 Dashboard</a>
+            <a href="{{ url_for('admin.orders') }}" class="sidebar-link">📋 All Orders</a>
+            <a href="{{ url_for('admin.menu') }}" class="sidebar-link active">🍽️ Manage Menu</a>
+            <a href="{{ url_for('auth.logout') }}" class="sidebar-link logout">🚪 Logout</a>
+        </nav>
+        <div class="sidebar-admin-info">
+            <div class="admin-avatar">👨‍🍳</div>
+            <span>{{ session.get('user_name') }}</span>
+        </div>
+    </aside>
+
+    <div class="admin-main">
+        <div class="admin-section-header">
+            <h1>🍽️ Menu Management</h1>
+            <button class="btn btn-primary" onclick="showAddModal()">+ Add New Item</button>
+        </div>
+
+        <!-- Menu Table -->
+        <div class="orders-table-wrap">
+            <table class="orders-table">
+                <thead>
+                    <tr>
+                        <th>Image</th>
+                        <th>Name</th>
+                        <th>Category</th>
+                        <th>Price</th>
+                        <th>Prep Time</th>
+                        <th>Orders</th>
+                        <th>Available</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for food in foods %}
+                    <tr id="food-row-{{ food.id }}">
+                        <td>
+                            <img src="{{ food.image_url }}" alt="{{ food.name }}"
+                                 class="menu-thumb" onerror="this.src='https://via.placeholder.com/50'">
+                        </td>
+                        <td><strong>{{ food.name }}</strong><br>
+                            <small class="food-desc-short">{{ food.description[:40] }}...</small>
+                        </td>
+                        <td><span class="cat-chip">{{ food.category }}</span></td>
+                        <td>₹{{ food.price | int }}</td>
+                        <td>⏱ {{ food.prep_time }} min</td>
+                        <td>{{ food.order_count }}</td>
+                        <td>
+                            <span class="avail-badge {{ 'avail-yes' if food.is_available else 'avail-no' }}">
+                                {{ '✓ Yes' if food.is_available else '✗ No' }}
+                            </span>
+                        </td>
+                        <td class="action-cell">
+                            <button class="btn btn-sm btn-edit"
+                                onclick="showEditModal({{ food.id }}, '{{ food.name }}', '{{ food.description | replace("'", "\\'") }}', {{ food.price }}, '{{ food.category }}', '{{ food.image_url }}', {{ food.prep_time }}, {{ food.is_available }})">
+                                ✏️ Edit
+                            </button>
+                            <button class="btn btn-sm btn-danger"
+                                onclick="deleteFood({{ food.id }}, '{{ food.name }}')">
+                                🗑️ Delete
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Add Food Modal -->
+<div class="modal-overlay" id="addModal" style="display:none">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h2>Add New Menu Item</h2>
+            <button class="modal-close" onclick="closeModal('addModal')">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group"><label>Name *</label><input id="add-name" type="text" placeholder="e.g. Veg Biryani"></div>
+            <div class="form-group"><label>Description</label><input id="add-desc" type="text" placeholder="Short description"></div>
+            <div class="form-row">
+                <div class="form-group"><label>Price (₹) *</label><input id="add-price" type="number" min="1" placeholder="60"></div>
+                <div class="form-group"><label>Prep Time (min)</label><input id="add-prep" type="number" min="1" value="10"></div>
+            </div>
+            <div class="form-group">
+                <label>Category</label>
+                <select id="add-category">
+                    <option>Main Course</option><option>Breakfast</option>
+                    <option>Snacks</option><option>Beverages</option>
+                </select>
+            </div>
+            <div class="form-group"><label>Image URL</label><input id="add-img" type="url" placeholder="https://..."></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-ghost" onclick="closeModal('addModal')">Cancel</button>
+            <button class="btn btn-primary" onclick="addFood()">Add Item</button>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Food Modal -->
+<div class="modal-overlay" id="editModal" style="display:none">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h2>Edit Menu Item</h2>
+            <button class="modal-close" onclick="closeModal('editModal')">✕</button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="edit-id">
+            <div class="form-group"><label>Name *</label><input id="edit-name" type="text"></div>
+            <div class="form-group"><label>Description</label><input id="edit-desc" type="text"></div>
+            <div class="form-row">
+                <div class="form-group"><label>Price (₹) *</label><input id="edit-price" type="number" min="1"></div>
+                <div class="form-group"><label>Prep Time (min)</label><input id="edit-prep" type="number" min="1"></div>
+            </div>
+            <div class="form-group">
+                <label>Category</label>
+                <select id="edit-category">
+                    <option>Main Course</option><option>Breakfast</option>
+                    <option>Snacks</option><option>Beverages</option>
+                </select>
+            </div>
+            <div class="form-group"><label>Image URL</label><input id="edit-img" type="url"></div>
+            <div class="form-group">
+                <label>Availability</label>
+                <select id="edit-avail">
+                    <option value="1">✓ Available</option>
+                    <option value="0">✗ Unavailable</option>
+                </select>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-ghost" onclick="closeModal('editModal')">Cancel</button>
+            <button class="btn btn-primary" onclick="editFood()">Save Changes</button>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function showAddModal() { document.getElementById('addModal').style.display = 'flex'; }
+
+function showEditModal(id, name, desc, price, cat, img, prep, avail) {
+    document.getElementById('edit-id').value = id;
+    document.getElementById('edit-name').value = name;
+    document.getElementById('edit-desc').value = desc;
+    document.getElementById('edit-price').value = price;
+    document.getElementById('edit-prep').value = prep;
+    document.getElementById('edit-img').value = img;
+    document.getElementById('edit-avail').value = avail;
+    // Set category dropdown
+    const sel = document.getElementById('edit-category');
+    for (let opt of sel.options) opt.selected = opt.value === cat;
+    document.getElementById('editModal').style.display = 'flex';
+}
+
+function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+// Close modal on overlay click
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+    overlay.addEventListener('click', e => { if (e.target === overlay) overlay.style.display = 'none'; });
+});
+
+async function addFood() {
+    const name = document.getElementById('add-name').value.trim();
+    const price = document.getElementById('add-price').value;
+    if (!name || !price) { showToast('Name and price are required', 'error'); return; }
+
+    const res = await fetch('/api/admin/food/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            name, price,
+            description: document.getElementById('add-desc').value,
+            category: document.getElementById('add-category').value,
+            image_url: document.getElementById('add-img').value,
+            prep_time: document.getElementById('add-prep').value
+        })
+    });
+    if ((await res.json()).success) {
+        showToast('✅ Item added!', 'success');
+        closeModal('addModal');
+        setTimeout(() => location.reload(), 800);
+    }
+}
+
+async function editFood() {
+    const id = document.getElementById('edit-id').value;
+    const res = await fetch('/api/admin/food/edit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            id, name: document.getElementById('edit-name').value,
+            description: document.getElementById('edit-desc').value,
+            price: document.getElementById('edit-price').value,
+            category: document.getElementById('edit-category').value,
+            image_url: document.getElementById('edit-img').value,
+            prep_time: document.getElementById('edit-prep').value,
+            is_available: document.getElementById('edit-avail').value
+        })
+    });
+    if ((await res.json()).success) {
+        showToast('✅ Item updated!', 'success');
+        closeModal('editModal');
+        setTimeout(() => location.reload(), 800);
+    }
+}
+
+async function deleteFood(id, name) {
+    if (!confirm(`Delete "${name}"? This cannot be undone.`)) return;
+    const res = await fetch('/api/admin/food/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id })
+    });
+    if ((await res.json()).success) {
+        document.getElementById(`food-row-${id}`).remove();
+        showToast(`🗑️ "${name}" deleted`, 'success');
+    }
+}
+</script>
+{% endblock %}
